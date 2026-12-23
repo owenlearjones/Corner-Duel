@@ -48,6 +48,9 @@ const M=[
 ['Maze','############|#....#.....#|#.##.#.###.#|#.#......#.#|#.#.##.#.#.#|#......#...#|#...#......#|#.#.#.##.#.#|#.#......#.#|#.###.#.##.#|#.....#....#|############',['#37b24d','#1f3b2c']],
 ['Warehouse','############|#..........#|#.##....##.#|#.##....##.#|#..........#|#....##....#|#....##....#|#..........#|#.##....##.#|#.##....##.#|#..........#|############',['#b08968','#463a31']]];
 let sel={ch:1,wp:1,mp:0};
+const PK=[[3.5,1.5],[8.5,10.5]];let pk=[0,0],rec={w:0,l:0};
+try{const v=JSON.parse(localStorage.getItem('cornerduel'));if(v){for(const k of['ch','wp'])if([0,1,2].includes(v.sel[k]))sel[k]=v.sel[k];if([3,4].includes(v.sel.wp))sel.wp=v.sel.wp;if([0,1,2].includes(v.sel.mp))sel.mp=v.sel.mp;rec={w:+v.rec.w||0,l:+v.rec.l||0}}}catch{}
+const save=()=>{try{localStorage.setItem('cornerduel',JSON.stringify({sel,rec}))}catch{}};
 const MAG=[12,30,35,6,4],RL=[1,1.6,1.5,2,2.2];
 let ac=null,mark=0;
 function snd(f,len,vol,type){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type||'sawtooth';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f/4,t+len);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)}
@@ -71,8 +74,8 @@ const wall=(x,y)=>map[y|0]?.[x|0]!=='.';
 function spawn(far){const free=[];for(let y=1;y<11;y++)for(let x=1;x<11;x++)if(map[y][x]=='.')free.push([x+.5,y+.5]);
  free.sort((a,b)=>Math.hypot(b[0]-far.x,b[1]-far.y)-Math.hypot(a[0]-far.x,a[1]-far.y));return free[Math.random()*3|0]}
 function setMap(i){mi=i;map=M[i][1].split('|')}
-function reset(){const[x,y]=spawn({x:10,y:10});Object.assign(me,{x,y,a:.8,hp:CH[me.ch].hp,dead:0,d:0,am:[...MAG],rl:0,cd:3.6});bot={x:10.5,y:10.5,hp:100,ch:2,dead:0,t:2};opp=null}
-$('go').onclick=async()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();me={ch:sel.ch,w:sel.wp,s:0};setMap(sel.mp);reset();on=true;$('menu').style.display='none';$('game').style.display='block';resize();
+function reset(){const[x,y]=spawn({x:10,y:10});Object.assign(me,{x,y,a:.8,hp:CH[me.ch].hp,dead:0,d:0,am:[...MAG],rl:0,cd:3.6,counted:0});pk=[0,0];bot={x:10.5,y:10.5,hp:100,ch:2,dead:0,t:2};opp=null}
+$('go').onclick=async()=>{save();ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();me={ch:sel.ch,w:sel.wp,s:0};setMap(sel.mp);reset();on=true;$('menu').style.display='none';$('game').style.display='block';resize();
  last=performance.now();requestAnimationFrame(loop);
  const code=$('code').value.toLowerCase().replace(/[^a-z0-9]/g,'')||'duel1';
  try{const n=await joinRoom(code);if(!on)return n.leave();net=n;note='Waiting for a friend in “'+code+'”'}catch{note='Online play unavailable here, bot only'}};
@@ -91,7 +94,11 @@ function sync(){if(!net)return;const peers=net.peers(),self=peers.find(p=>p.same
  }else if(opp){reset()}
  net.presence({x:me.x,y:me.y,ch:me.ch,map:mi,to:opp?.id||'',d:me.d,dead:me.dead,s:me.s,w:me.w}).catch(()=>{})}
 
-function ray(a){let d=0,x=me.x,y=me.y;const dx=Math.cos(a)*.02,dy=Math.sin(a)*.02;while(d<22&&!wall(x,y)){x+=dx;y+=dy;d+=.02}return d}
+let hitK=0,hitU=0,hitS=0;
+function ray(a){const dx=Math.cos(a)||1e-6,dy=Math.sin(a)||1e-6,ix=Math.abs(1/dx),iy=Math.abs(1/dy),sx=Math.sign(dx),sy=Math.sign(dy);
+ let x=me.x|0,y=me.y|0,tx=(dx>0?x+1-me.x:me.x-x)*ix,ty=(dy>0?y+1-me.y:me.y-y)*iy,d=0;
+ while(d<22){if(tx<ty){d=tx;tx+=ix;x+=sx;hitS=1}else{d=ty;ty+=iy;y+=sy;hitS=0}if(map[y]?.[x]!=='.')break}
+ const u=hitS?me.y+dy*d:me.x+dx*d;hitU=u-Math.floor(u);hitK=kind(x,y);return d}
 const diff=a=>Math.atan2(Math.sin(a),Math.cos(a));
 function shoot(t){const[,dmg,delay,n,spread,range]=W[me.w];if(me.rl>0)return;if(me.am[me.w]<=0)return reload();me.am[me.w]--;cool=delay;flash=.09;me.s++;bang(me.w,.15);
  const off=diff(Math.atan2(t.y-me.y,t.x-me.x)-me.a),dist=Math.hypot(t.x-me.x,t.y-me.y);let total=0;
@@ -109,19 +116,38 @@ function loop(now){if(!on)return;const dt=Math.min(.05,(now-last)/1000);last=now
   if((firing||keys.Space)&&cool<=0)shoot(t);
   if(!opp){const bx=me.x-bot.x,by=me.y-bot.y,d=Math.hypot(bx,by);let see=true;for(let k=.1;k<1;k+=.05)if(wall(bot.x+bx*k,bot.y+by*k))see=false;
    if(d>2.5)move(bot,bx/d*dt*1.3,by/d*dt*1.3);bot.t-=see?dt:0;if(bot.t<=0){bot.t=.9;bang(1,.05);bot.fl=performance.now();if(Math.random()<.6){snd(110,.18,.2,'square');me.hp-=9;hurt=.25}}}
+  PK.forEach(([x,y],j)=>{if(now<pk[j])return;const near=o=>Math.hypot(o.x-x,o.y-y)<.6,max=CH[me.ch].hp;if(near(me)&&me.hp<max){me.hp=Math.min(max,me.hp+40);snd(1000,.25,.2,'triangle');pk[j]=now+12000}else if(opp&&near(opp))pk[j]=now+12000});
   if(me.hp<=0){me.dead++;me.hp=CH[me.ch].hp;me.am=[...MAG];me.rl=0;[me.x,me.y]=spawn(t)}}
- draw(t);
- $('hud').textContent=`${CH[me.ch].n}  HP ${Math.max(0,me.hp|0)}\n${W[me.w][0]}  ${me.rl>0?'Reloading…':me.am[me.w]+' / '+MAG[me.w]}\nYou ${mine} : ${me.dead} ${opp?'Friend':'Bot'}\n${over?(mine>=5?'You win!':'You lose.')+' Tap Menu to rematch.':opp?'':note}`;
+ if(over&&opp&&!me.counted){me.counted=1;mine>=5?rec.w++:rec.l++;save()}
+ draw(t); $('hud').textContent=`${CH[me.ch].n}  HP ${Math.max(0,me.hp|0)}\n${W[me.w][0]}  ${me.rl>0?'Reloading…':me.am[me.w]+' / '+MAG[me.w]}\nYou ${mine} : ${me.dead} ${opp?'Friend':'Bot'}\n${over?(mine>=5?'You win!':'You lose.')+' Tap Menu to rematch.':opp?'':note}`;
  requestAnimationFrame(loop)}
 
 const mk=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'));return c};
 const box=(g,c,x,y,w,h,r=4)=>{g.fillStyle=c;g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h);g.fill()};
-const TEX=M.map((m,i)=>mk(64,64,g=>{const c=m[2][0];box(g,c,0,0,64,64,0);
- for(let n=0;n<500;n++){g.fillStyle=n%2?'#ffffff14':'#0000001c';g.fillRect(Math.random()*64,Math.random()*64,2,2)}
- g.fillStyle='#0007';
- if(i==0){for(let y=0;y<64;y+=32){g.fillRect(0,y,64,2);g.fillRect(y?48:16,y,2,32)}box(g,'#9ff5ff',0,30,64,3,0)}
- else if(i==1){for(let y=0;y<64;y+=16){g.fillRect(0,y,64,2);for(let x=(y/16%2)*16;x<64;x+=32)g.fillRect(x,y,2,16)}}
- else{for(let x=0;x<64;x+=16)g.fillRect(x,0,2,64);g.fillRect(0,0,64,5);g.fillRect(0,59,64,5);for(let x=6;x<64;x+=16){g.fillRect(x,9,3,3);g.fillRect(x,52,3,3)}}}));
+const kind=(x,y)=>x<1||y<1||x>10||y>10?((x+y)%3?0:1):2;
+const THEME=[
+ {base:['#3d4f7c','#232c4a','#56607a'],glow:'#4cf3ff',sky:['#070b24','#4a2a6e'],floor:[70,82,120],far:'#141a38'},
+ {base:['#5f7d5a','#4a5f46','#8a7f68'],glow:'#c8ff6a',sky:['#1d3b4f','#f3a467'],floor:[92,104,70],far:'#1f3a2e'},
+ {base:['#8d6a52','#59616b','#b58342'],glow:'#ffb347',sky:['#35264a','#ff8a5c'],floor:[112,100,88],far:'#2b2231'}];
+const TEX=THEME.map((th,i)=>[0,1,2].map(k=>mk(128,128,g=>{const R=Math.random;box(g,th.base[k==2?2:0],0,0,128,128,0);
+ const bevel=(x,y,w,h)=>{box(g,'#ffffff22',x,y,w,3,0);box(g,'#ffffff14',x,y,3,h,0);box(g,'#0006',x,y+h-3,w,3,0);box(g,'#0004',x+w-3,y,3,h,0)};
+ if(k==2){bevel(4,4,120,120);bevel(16,16,96,96);g.strokeStyle='#0005';g.lineWidth=10;g.beginPath();g.moveTo(20,20);g.lineTo(108,108);g.stroke()}
+ else{const bh=i==1?21:64,bw=i==1?42:64;for(let y=0;y<128;y+=bh)for(let x=-bw;x<128;x+=bw){const o=(y/bh%2)*bw/2;box(g,R()<.5?'#ffffff0c':'#0000001a',x+o,y,bw,bh,0);bevel(x+o+1,y+1,bw-2,bh-2)}}
+ for(let n=0;n<900;n++){g.fillStyle=n%2?'#ffffff12':'#00000018';g.fillRect(R()*128,R()*128,2,2)}
+ if(i==1&&k!=2)for(let n=0;n<160;n++){g.fillStyle=n%2?'#3f8f4acc':'#2c6b38cc';g.beginPath();g.arc(R()*128,R()*R()*70,2+R()*4,0,7);g.fill()}
+ if(k==1){box(g,'#10131c',40,20,48,88,8);g.shadowColor=th.glow;g.shadowBlur=20;box(g,th.glow,52,30,24,68,8)}
+ const l=g.createLinearGradient(0,0,0,128);l.addColorStop(0,'#0000');l.addColorStop(.7,'#0000');l.addColorStop(1,'#000a');g.shadowBlur=0;g.fillStyle=l;g.fillRect(0,0,128,128)})));
+const SKY=THEME.map((th,i)=>mk(1024,180,g=>{const R=Math.random,l=g.createLinearGradient(0,0,0,180);l.addColorStop(0,th.sky[0]);l.addColorStop(1,th.sky[1]);g.fillStyle=l;g.fillRect(0,0,1024,180);
+ for(let n=0;n<(i?0:220);n++){g.fillStyle='#fff';g.fillRect(R()*1024,R()*120,1.5,1.5)}
+ g.shadowColor='#fff';g.shadowBlur=30;g.fillStyle='#fff3d6';g.beginPath();g.arc(700,55,i?26:16,0,7);g.fill();g.shadowBlur=0;
+ for(let x=0;x<1024;){const w=30+R()*60,h=25+R()*70;g.fillStyle=th.far;
+  if(i==1){g.beginPath();g.moveTo(x-30,180);g.lineTo(x+w/2,180-h);g.lineTo(x+w+30,180);g.fill()}
+  else{g.fillRect(x,180-h,w,h);g.fillStyle=th.glow;for(let y=186-h;y<175;y+=11)for(let a=x+5;a<x+w-5;a+=9)if(R()<.25)g.fillRect(a,y,3,4)}x+=w}}));
+const flo=mk(200,90,()=>{});
+function floor(g,w,h,pl){const fg=flo.getContext('2d'),img=fg.createImageData?.(200,90);if(!img?.data?.length)return;const d=img.data,c=THEME[mi].floor,half=Math.tan(.575),ca=Math.cos(me.a),sa=Math.sin(me.a);
+ for(let y=0;y<90;y++){const dist=pl/2/((y+.5)*h/180),light=Math.max(.12,1-dist/11);let fx=me.x+(ca+sa*half)*dist,fy=me.y+(sa-ca*half)*dist;const dx=-sa*half*dist/100,dy=ca*half*dist/100;
+  for(let x=0;x<200;x++,fx+=dx,fy+=dy){const tx=fx-Math.floor(fx),ty=fy-Math.floor(fy),v=light*(tx<.04||ty<.04?.55:(Math.floor(fx)+Math.floor(fy))&1?1:.82),p=(y*200+x)*4;d[p]=c[0]*v;d[p+1]=c[1]*v;d[p+2]=c[2]*v;d[p+3]=255}}
+ fg.putImageData(img,0,0);g.drawImage(flo,0,h/2,w,h/2)}
 const BODY=CH.map((c,i)=>[0,1,2,3,4].map(f=>mk(96,128,g=>{const L=[0,10,4,0,0][f],R=[0,0,0,10,4][f],b=[30,38,54][i],x=48-b/2,d='#1d2330';
  box(g,d,x+2,82,b/2-4,44-L);box(g,d,50,82,b/2-4,44-R);box(g,'#000',x,118-L,b/2,10);box(g,'#000',48,118-R,b/2,10);
  box(g,c.col,x,40,b,48,9);box(g,'#0004',x+6,48,b-12,22);box(g,d,x,80,b,7,2);
@@ -130,13 +156,13 @@ const BODY=CH.map((c,i)=>[0,1,2,3,4].map(f=>mk(96,128,g=>{const L=[0,10,4,0,0][f
  box(g,'#333a4a',30,62,44,11,3);box(g,'#111',60,56,8,18,2);box(g,'#f1c9a5',32,62,10,10,4)})));
 const an={sway:0,step:0,amp:0,w:-1,at:0};
 function draw(t){const cv=$('c'),g=cv.getContext('2d'),w=cv.width,h=cv.height,fov=1.15,pl=w/2/Math.tan(fov/2),z=[],m=M[mi];
- const grad=(y0,y1,a,b)=>{const l=g.createLinearGradient(0,y0,0,y1);l.addColorStop(0,a);l.addColorStop(1,b);g.fillStyle=l;g.fillRect(0,y0,w,y1-y0)};
- grad(0,h/2,['#1b2a6b','#10241c','#6fa8dc'][mi],['#f4a582','#4f7d63','#e9e2d0'][mi]);grad(h/2,h,'#0d0f14',m[2][1]);
- g.imageSmoothingEnabled=false;
- for(let x=0;x<w;x+=2){const ra=Math.atan((x-w/2)/pl),a=me.a+ra,d=ray(a),p=Math.max(.05,d*Math.cos(ra)),wh=pl/p,top=(h-wh)/2;z[x]=p;
-  const hx=me.x+Math.cos(a)*d,hy=me.y+Math.sin(a)*d,fx=hx%1,fy=hy%1,side=Math.min(fx,1-fx)<Math.min(fy,1-fy);
-  g.drawImage(TEX[mi],((side?fy:fx)*63)|0,0,1,64,x,top,2,wh);
-  g.fillStyle=`rgba(5,8,20,${Math.min(.8,p/13+(side?.22:0))})`;g.fillRect(x,top,2,wh+1)}
+ g.imageSmoothingEnabled=true;
+ const sx=((me.a/(Math.PI*2)*2048)%1024+1024)%1024,sw0=1.15/(Math.PI*2)*2048;
+ for(let k=-1;k<2;k++)g.drawImage(SKY[mi],(k*1024-sx+sw0/2)*w/sw0,0,1024*w/sw0,h/2);
+ g.fillStyle='#14161d';g.fillRect(0,h/2,w,h/2);floor(g,w,h,pl);
+ for(let x=0;x<w;x++){const ra=Math.atan((x-w/2)/pl),d=ray(me.a+ra),p=Math.max(.05,d*Math.cos(ra)),wh=pl/p,top=(h-wh)/2;z[x]=p;
+  g.drawImage(TEX[mi][hitK],(hitU*127)|0,0,1,128,x,top,1,wh);
+  g.fillStyle=`rgba(8,10,28,${Math.min(.8,p/(hitK==1?30:14)+(hitS?.2:0))})`;g.fillRect(x,top,1,wh+1)}
  const off=diff(Math.atan2(t.y-me.y,t.x-me.x)-me.a),p=Math.hypot(t.x-me.x,t.y-me.y)*Math.cos(off);
  const now=performance.now();
  if(t.px!=null&&Math.hypot(t.x-t.px,t.y-t.py)>.004)t.mv=now;t.px=t.x;t.py=t.y;
@@ -145,6 +171,8 @@ function draw(t){const cv=$('c'),g=cv.getContext('2d'),w=cv.width,h=cv.height,fo
   g.fillStyle='#0006';if(z[(cx|0)&~1]>p){g.beginPath();g.ellipse(cx,h/2+s/2,sw*.35,s*.05,0,0,7);g.fill()}
   for(let x=Math.max(0,left&~1);x<Math.min(w,left+sw);x+=2){if(!(z[x]>p))continue;const u=(x-left)/sw*96;if(u>=0&&u<95)g.drawImage(BODY[t.ch][frame],u,0,Math.max(1,192/sw),128,x,top,2,sh)}
   if(performance.now()-t.fl<90&&z[(cx|0)&~1]>p){g.fillStyle='#ffe066';g.beginPath();g.arc(cx+sw*.2,top+sh*.45,s*.07,0,7);g.fill()}}
+ PK.forEach(([x,y],j)=>{if(performance.now()<pk[j])return;const o=diff(Math.atan2(y-me.y,x-me.x)-me.a),q=Math.hypot(x-me.x,y-me.y)*Math.cos(o);if(Math.abs(o)>.8||q<.3)return;const s=pl/q,cx=w/2+Math.tan(o)*pl,b=s*.2;if(!(z[(cx|0)&~1]>q))return;
+  box(g,'#fff',cx-b/2,h/2+s/2-b,b,b,b*.15);box(g,'#e03131',cx-b*.1,h/2+s/2-b*.85,b*.2,b*.7,0);box(g,'#e03131',cx-b*.35,h/2+s/2-b*.6,b*.7,b*.2,0)});
  const i=me.w,k=Math.max(0,flash)*[150,100,80,300,450][i];
  const moved=an.x==null?0:Math.min(.3,Math.hypot(me.x-an.x,me.y-an.y)),turn=an.a==null?0:diff(me.a-an.a);an.x=me.x;an.y=me.y;an.a=me.a;
  an.step+=moved;an.amp+=((moved>.003?1:0)-an.amp)*.12;an.sway+=(Math.max(-40,Math.min(40,-turn*500))-an.sway)*.15;
@@ -163,6 +191,8 @@ function draw(t){const cv=$('c'),g=cv.getContext('2d'),w=cv.width,h=cv.height,fo
  box(g,'#e0ac86',-32,-28,28,45,12);box(g,'#e0ac86',8,-20,30,40,12);box(g,CH[me.ch].col,-38,2,80,50,14);g.restore();
  g.fillStyle='#fff';for(const a of[-1,1]){g.fillRect(w/2+a*8-3,h/2,7,2);g.fillRect(w/2,h/2+a*8-3,2,7)}
  if(mark>0){g.fillStyle='#ff3b30';for(let j=5;j<13;j++)for(const a of[-1,1])for(const b of[-1,1])g.fillRect(w/2+a*j,h/2+b*j,3,3)}
+ const n=7,ox=w-12*n-8,oy=56;g.fillStyle='#000a';g.fillRect(ox,oy,12*n,12*n);g.fillStyle='#ffffff70';map.forEach((r,y)=>[...r].forEach((c,x)=>{if(c!='.')g.fillRect(ox+x*n,oy+y*n,n,n)}));
+ const dot=(x,y,c)=>{g.fillStyle=c;g.fillRect(ox+x*n-3,oy+y*n-3,6,6)};PK.forEach(([x,y],j)=>{if(performance.now()>=pk[j])dot(x,y,'#40c057')});if(performance.now()-t.fl<1500)dot(t.x,t.y,'#ff3b30');dot(me.x,me.y,'#fff');dot(me.x+Math.cos(me.a)*.6,me.y+Math.sin(me.a)*.6,'#ffe066');
  if(hurt>0){g.fillStyle='rgba(220,20,60,.35)';g.fillRect(0,0,w,h)}}
 
 const swap=()=>{me.w=(me.w+1)%5;me.rl=0;cool=.3};$('swap').onclick=swap;
@@ -184,9 +214,9 @@ function menuLoop(now){requestAnimationFrame(menuLoop);if(on)return;
  for(let x=0;x<w;x+=2){const ra=Math.atan((x-w/2)/pl),dx=Math.cos(a+ra)*.02,dy=Math.sin(a+ra)*.02;let px=2.5,py=5.5,d=0;
   while(d<18&&rows[py|0]?.[px|0]=='.'){px+=dx;py+=dy;d+=.02}
   const p=Math.max(.1,d*Math.cos(ra)),wh=pl/p,fx=px%1,fy=py%1,side=Math.min(fx,1-fx)<Math.min(fy,1-fy);
-  g.drawImage(TEX[sel.mp],((side?fy:fx)*63)|0,0,1,64,x,(h-wh)/2,2,wh);g.fillStyle=`rgba(5,8,20,${Math.min(.85,p/10)})`;g.fillRect(x,(h-wh)/2,2,wh)}
+  g.drawImage(TEX[sel.mp][kind(px|0,py|0)],((side?fy:fx)*127)|0,0,1,128,x,(h-wh)/2,2,wh);g.fillStyle=`rgba(5,8,20,${Math.min(.85,p/10)})`;g.fillRect(x,(h-wh)/2,2,wh)}
  const hg=$('hero').getContext('2d');hg.clearRect(0,0,96,128);hg.drawImage(BODY[sel.ch][still?0:1+(now/160|0)%4],0,0);
- const W0=W[sel.wp];$('stats').textContent=`${CH[sel.ch].n} with ${W0[0]}: ${W0[1]*W0[3]} damage, ${MAG[sel.wp]} rounds`}
+ const W0=W[sel.wp];$('stats').textContent=`${CH[sel.ch].n} with ${W0[0]}: ${W0[1]*W0[3]} damage, ${MAG[sel.wp]} rounds. Friend matches: ${rec.w} won, ${rec.l} lost`}
 requestAnimationFrame(menuLoop);
 let music=false,beat=0;
 function tone(f,len,vol,type){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)}
