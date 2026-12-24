@@ -46,6 +46,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:auto}
 .bar i{display:block;height:5px;border-radius:3px;background:linear-gradient(90deg,#7df9ff,#ff6b9a)}
 #turn{display:none;z-index:3;position:absolute;left:calc(50% + 48px);top:8px}.phone #turn{display:block}
 .phone #jump,.phone #swap,.phone #reload{display:block!important}.phone #abil{right:100px!important;bottom:110px!important}
+#stats{white-space:pre-line;line-height:1.5}
 </style>
 <div id="menu">
 <canvas id="bg" width="240" height="400"></canvas><div id="shade"></div>
@@ -101,8 +102,8 @@ document.documentElement.classList.toggle('phone',phone);
 // sideways by itself when the screen is upright; the Turn button flips that until the phone really rotates
 let flip=false,wasTall=null,dim='';
 const upright={get matches(){return phone&&(innerHeight>innerWidth)!==flip}};
-let PK=[],pk=[0,0,0],rec={w:0,l:0};
-try{const v=JSON.parse(localStorage.getItem('cornerduel'));if(v){if(CH[v.sel.ch])sel.ch=v.sel.ch;if([0,1,2,3,4].includes(v.sel.wp))sel.wp=v.sel.wp;if([0,1,2,3,4].includes(v.sel.mp))sel.mp=v.sel.mp;rec={w:+v.rec.w||0,l:+v.rec.l||0}}}catch{}
+let PK=[],pk=[0,0,0],rec={w:0,l:0,bw:0,bl:0};
+try{const v=JSON.parse(localStorage.getItem('cornerduel'));if(v){if(CH[v.sel.ch])sel.ch=v.sel.ch;if([0,1,2,3,4].includes(v.sel.wp))sel.wp=v.sel.wp;if([0,1,2,3,4].includes(v.sel.mp))sel.mp=v.sel.mp;rec={w:+v.rec.w||0,l:+v.rec.l||0,bw:+v.rec.bw||0,bl:+v.rec.bl||0}}}catch{}
 const set={map:true,me:true,foe:true,packR:true,packs:true,host:false,d3:true,hd:true,auto:true,assist:true,sens:1,limit:5};
 try{const v=JSON.parse(localStorage.getItem('cornerduel')).set.limit;if([1,3,5,10,15,20].includes(v))set.limit=v}catch{}
 try{const v=JSON.parse(localStorage.getItem('cornerduel')).set.sens;if([.5,.75,1,1.5,2].includes(v))set.sens=v}catch{}
@@ -111,6 +112,9 @@ const save=()=>{try{localStorage.setItem('cornerduel',JSON.stringify({sel,rec,se
 {const b=$('opts').appendChild(document.createElement('button')),L=[.5,.75,1,1.5,2],show=()=>b.textContent='Aim sensitivity: '+set.sens+'x';b.onclick=()=>{set.sens=L[(L.indexOf(set.sens)+1)%5];show();save()};show()}
 {const b=$('opts').appendChild(document.createElement('button')),L=[1,3,5,10,15,20],show=()=>b.textContent='Kills to win: '+set.limit;b.onclick=()=>{set.limit=L[(L.indexOf(set.limit)+1)%L.length];show();save()};show()}
 for(const[k,n]of[['d3','3D graphics'],['hd','High detail graphics'],['auto','Auto-fire'],['assist','Aim assist'],['host','I am the host'],['packs','Health packs in match'],['map','Minimap'],['me','My position on radar'],['foe','Opponent on radar'],['packR','Health packs on radar']]){const b=$('opts').appendChild(document.createElement('button'));const show=()=>{b.textContent=n+(set[k]?': on':': off');b.setAttribute('aria-pressed',set[k])};b.onclick=()=>{set[k]=!set[k];show();save()};show()}
+{const b=$('opts').appendChild(document.createElement('button'));let armed=0;const show=t=>b.textContent=t;show('Reset record');
+ b.onclick=()=>{clearTimeout(armed);if(!armed){show('Tap again to reset');armed=setTimeout(()=>{armed=0;show('Reset record')},4000);return}
+  rec={w:0,l:0,bw:0,bl:0};save();show('Record reset');armed=0;setTimeout(()=>armed||show('Reset record'),1500)}}
 const tab=s=>{$('play').hidden=s;$('settings').hidden=!s;$('tp').setAttribute('aria-pressed',!s);$('ts').setAttribute('aria-pressed',s)};$('tp').onclick=()=>tab(false);$('ts').onclick=()=>tab(true);
 const limit=()=>opp&&opp.follow?opp.lim:set.limit;
 const packsOn=()=>opp&&opp.follow?opp.pk:set.packs;
@@ -145,7 +149,7 @@ function useAbility(){if(!on||me.done||me.cd>.6||me.acd>0)return;
  if(me.ch==0){const c=Math.cos(me.a)*.2,n=Math.sin(me.a)*.2,x0=me.x,y0=me.y;for(let k=0;k<20;k++)move(me,c,n);if(Math.hypot(me.x-x0,me.y-y0)<.5){me.x=x0;me.y=y0;return}}
  if(me.ch==1){if(me.hp>=100)return;me.hp=Math.min(100,me.hp+40)}
  me.ab=AB[me.ch][2];me.acd=12;snd(500,.35,.2,'triangle')}
-function showResult(mine){if(opp){mine>me.dead?rec.w++:mine<me.dead&&rec.l++;save()}
+function showResult(mine){{const k=opp?'':'b';if(mine!=me.dead){rec[k+(mine>me.dead?'w':'l')]++;save()}}
  firing=false;document.exitPointerLock?.();
  $('rt').textContent=mine>me.dead?'You win!':mine<me.dead?'You lose':'Draw';
  $('rs').textContent=`${CH[me.ch].n} ${mine} : ${me.dead} ${CH[(opp||bot).ch].n}\nAccuracy ${me.fired?Math.round(me.hits/me.fired*100):0}%   Damage ${Math.round(me.dmg)}`;
@@ -526,7 +530,7 @@ function menuLoop(now){requestAnimationFrame(menuLoop);if(on)return;
   const p=Math.max(.1,d*Math.cos(ra)),wh=pl/p,fx=px%1,fy=py%1,side=Math.min(fx,1-fx)<Math.min(fy,1-fy);
   g.drawImage(TEX[sel.mp][kind(px|0,py|0)],((side?fy:fx)*255)|0,0,1,256,x,(h-wh)/2,2,wh);g.fillStyle=`rgba(5,8,20,${Math.min(.85,p/10)})`;g.fillRect(x,(h-wh)/2,2,wh)}
  const hg=$('hero').getContext('2d');hg.clearRect(0,0,96,128);hg.drawImage(BODY[sel.ch][still?0:1+(now/160|0)%4],0,0,96,128);
- const W0=W[sel.wp];$('stats').textContent=`${CH[sel.ch].n} with ${W0[0]}: ${W0[1]*W0[3]} damage, ${MAG[sel.wp]} rounds. Friend matches: ${rec.w} won, ${rec.l} lost`}
+ const W0=W[sel.wp];$('stats').textContent=`${CH[sel.ch].n} with ${W0[0]}: ${W0[1]*W0[3]} damage, ${MAG[sel.wp]} rounds\nAgainst friends: ${rec.w} won, ${rec.l} lost\nAgainst the bot: ${rec.bw} won, ${rec.bl} lost`}
 requestAnimationFrame(menuLoop);
 let music=false,beat=0;
 function tone(f,len,vol,type){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)}
