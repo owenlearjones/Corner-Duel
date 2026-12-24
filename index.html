@@ -28,21 +28,38 @@ canvas{width:100%;height:100%;display:block;image-rendering:auto}
 #gl{position:absolute;inset:0;pointer-events:none}#c{position:relative}
 #hero{width:auto}
 @media(hover:hover) and (pointer:fine){#fire,#swap,#reload{display:none}#abil{right:14px!important;bottom:24px!important}}
+/* lobby layout */
+#menu{max-width:1080px;display:grid;gap:16px;align-content:start}
+@media(min-width:820px){#menu{grid-template-columns:340px 1fr;align-items:start}#left{position:sticky;top:12px}}
+#left,#right{background:#0b1226cc;border:1px solid #ffffff22;border-radius:18px;padding:16px;box-shadow:0 12px 40px #0008;min-width:0}
+#menu h1{font-size:3.4rem;margin:0}#tag{text-align:center;letter-spacing:.35em;font-size:.75rem;color:#7df9ff;margin-top:6px}
+#hero{height:190px;background:radial-gradient(ellipse 60px 12px at 50% 94%,#7df9ff66,transparent)}#stats{font-size:.85rem;font-weight:400;opacity:.85}
+#code{margin:0;text-align:center;font-weight:700;letter-spacing:.15em;text-transform:uppercase}
+.tools{display:flex;gap:8px;margin-top:8px}.tools button{flex:1;font-size:.85rem;padding:8px}
+.go{margin-top:12px;background:linear-gradient(90deg,#c2255c,#ff6b9a);color:#fff;letter-spacing:.25em;text-transform:uppercase}
+#menu h2{text-transform:uppercase;letter-spacing:.15em;font-size:.8rem;color:#7df9ff}
+#ch,#wp,#mp{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+#ch button,#wp button,#mp button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;text-align:center;font-size:.82rem;transition:transform .12s;border-color:#ffffff1a}
+#ch button:hover,#wp button:hover,#mp button:hover{transform:translateY(-3px);border-color:#7df9ff}
+#ch canvas{width:72px;height:72px}#mp canvas{width:80px;height:80px;border-radius:6px}
+.bar{display:grid;grid-template-columns:44px 1fr;gap:4px;align-items:center;width:100%;font-size:.65rem;font-weight:400;text-align:left}
+.bar i{display:block;height:5px;border-radius:3px;background:linear-gradient(90deg,#7df9ff,#ff6b9a)}
 </style>
 <div id="menu">
 <canvas id="bg" width="240" height="400"></canvas><div id="shade"></div>
-<h1>Corner Duel</h1>
-<canvas id="hero" width="96" height="128"></canvas><div id="stats"></div><div style="text-align:center;margin-top:8px"><button id="mus" aria-pressed="false">Music: off</button></div>
+<div id="left"><h1>Corner Duel</h1><div id="tag">1 V 1 ARENA SHOOTER</div>
+<canvas id="hero" width="96" height="128"></canvas><div id="stats"></div><h2>Room code</h2><input id="code" value="duel1" maxlength="12">
+<div class="tools"><button id="rand">New code</button><button id="invite">Copy invite link</button></div>
+<button class="go" id="go">Play</button>
+<div style="text-align:center;margin-top:8px"><button id="mus" aria-pressed="false">Music: off</button></div></div><div id="right">
 <div>Send your friend this page and use the same room code. Until they join, you fight a bot. Set the kills to win in Settings.</div>
-<div class="row" style="justify-content:center;margin-top:12px"><button id="tp" aria-pressed="true">Play</button><button id="ts" aria-pressed="false">Settings</button></div><div id="play">
+<div class="row" style="justify-content:center;margin-top:12px"><button id="tp" aria-pressed="true">Loadout</button><button id="ts" aria-pressed="false">Settings</button></div><div id="play">
 <h2>Character</h2><div class="row" id="ch"></div>
 <h2>Starting weapon</h2><div class="row" id="wp"></div>
 <h2>Map (the room host’s pick is used)</h2><div class="row" id="mp"></div>
-<h2>Room code</h2><input id="code" value="duel1" maxlength="12">
-<button class="go" id="go">Play</button>
 <p>Phone: drag left side to move, right side to aim. Computer: WASD, mouse, click to fire, 1–5 to switch, R to reload, Q for your ability. Phones play sideways.</p>
 </div><div id="settings" hidden><h2>Settings</h2><div class="row" id="opts"></div><p>If you both choose the same host setting, whoever joined first hosts. The host’s map, kill limit and health pack setting apply to both players.</p></div>
-</div>
+</div></div>
 <div id="game"><canvas id="gl"></canvas><canvas id="c" width="320" height="200"></canvas><div id="hud"></div><div id="count" style="position:absolute;top:28%;width:100%;text-align:center;font:italic 900 5rem Impact,sans-serif;color:#fff;text-shadow:4px 4px 0 #c2255c;pointer-events:none"></div>
 <button class="pad" id="fire" style="bottom:24px">Fire</button><button class="pad" id="swap" style="bottom:110px">Swap</button>
 <button class="pad" id="reload" style="right:100px;bottom:24px">Reload</button>
@@ -137,7 +154,7 @@ $('go').onclick=async()=>{save();ac=ac||new (window.AudioContext||window.webkitA
  last=performance.now();requestAnimationFrame(loop);
  const code=$('code').value.toLowerCase().replace(/[^a-z0-9]/g,'')||'duel1';
  try{const n=await joinRoom(code);if(!on)return n.leave();net=n;note='Waiting for a friend in “'+code+'”'}catch{note='Online play unavailable here, bot only'}};
-$('quit').onclick=()=>{on=false;net?.leave();net=null;keys={};firing=false;document.exitPointerLock?.();if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});$('game').style.display='none';$('menu').style.display='block'};
+$('quit').onclick=()=>{on=false;net?.leave();net=null;keys={};firing=false;document.exitPointerLock?.();if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});$('game').style.display='none';$('menu').style.display=''};
 let LW=640,RS=2;
 function resize(){const g=$('game');LW=Math.max(300,Math.min(820,360*g.clientWidth/g.clientHeight))|0;RS=set.hd?2:1;for(const id of['c','gl']){$(id).width=LW*RS;$(id).height=360*RS}}
 onresize=()=>on&&resize();
@@ -341,7 +358,7 @@ function overlay(g,w,h,t,off,i){
  g.fillStyle='#fff';for(const a of[-1,1]){g.fillRect(w/2+a*8-3,h/2,7,2);g.fillRect(w/2,h/2+a*8-3,2,7)}
  if(mark>0){g.fillStyle='#ff3b30';for(let j=5;j<13;j++)for(const a of[-1,1])for(const b of[-1,1])g.fillRect(w/2+a*j,h/2+b*j,3,3)}
  if(set.map){const n=4,ox=w-N*n-8,oy=56;g.fillStyle='#000a';g.fillRect(ox,oy,N*n,N*n);g.fillStyle='#ffffff70';map.forEach((r,y)=>[...r].forEach((c,x)=>{if(c!='.')g.fillRect(ox+x*n,oy+y*n,n,n);else if(lvl[y*20+x]){g.save();g.fillStyle=lvl[y*20+x]==1?'#4dabf7aa':'#4dabf755';g.fillRect(ox+x*n,oy+y*n,n,n);g.restore()}}));
- const dot=(x,y,c)=>{g.fillStyle=c;g.fillRect(ox+x*n-3,oy+y*n-3,6,6)};PK.forEach(([x,y],j)=>{if(set.packR&&packsOn()&&performance.now()>=pk[j])dot(x,y,'#40c057')});if(set.foe&&performance.now()-t.fl<1500)dot(t.x,t.y,'#ff3b30');if(set.me){dot(me.x,me.y,'#fff');dot(me.x+Math.cos(me.a)*.6,me.y+Math.sin(me.a)*.6,'#ffe066')}}
+ const dot=(x,y,c)=>{g.fillStyle=c;g.fillRect(ox+x*n-3,oy+y*n-3,6,6)};PK.forEach(([x,y],j)=>{if(set.packR&&packsOn()&&performance.now()>=pk[j])dot(x,y,'#40c057')});if(set.foe&&performance.now()-t.fl<1500)dot(t.x,t.y,'#ff3b30');if(set.me){g.save();g.translate(ox+me.x*n,oy+me.y*n);g.rotate(me.a);g.beginPath();g.moveTo(7,0);g.lineTo(-5,-5);g.lineTo(-2,0);g.lineTo(-5,5);g.closePath();g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=1.5;g.stroke();g.fill();g.restore()}}
  if(hurt>0){g.fillStyle='rgba(220,20,60,.3)';g.fillRect(0,0,w,h);g.strokeStyle='#ff3b30';g.lineWidth=8;g.beginPath();g.arc(w/2,h/2,70,off-1.95,off-1.19);g.stroke()}}
 function draw(t){if(G3===undefined){try{G3=init3D()}catch(e){console.warn(e);G3=null}}
  const use=G3&&set.d3;$('gl').style.display=use?'block':'none';if(!use)return draw2(t);
@@ -506,4 +523,12 @@ setInterval(()=>{if(!music||on||document.hidden)return;const i=beat++%32,root=[5
  if(i%2==0)tone(root*2,.35,.12,'sawtooth');if(i%4==0)tone(root,.5,.2,'triangle');
  tone(root*[8,12,16,12,9.5,12,16,19][i%8],.18,.03,'square')},210);
 $('mus').onclick=()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();music=!music;$('mus').textContent='Music: '+(music?'on':'off');$('mus').setAttribute('aria-pressed',music)};
+// menu cards
+[...$('ch').children].forEach((b,i)=>{const c=mk(144,144,g=>g.drawImage(BODY[i][0],36,0,120,120,0,0,144,144));b.prepend(c)});
+[...$('wp').children].forEach((b,i)=>{const w=W[i];for(const[n,v]of[['Damage',w[1]*w[3]/80],['Speed',1/w[2]/15],['Range',w[5]/20]]){const d=b.appendChild(document.createElement('span'));d.className='bar';d.textContent=n;d.appendChild(document.createElement('i')).style.width=Math.max(8,Math.min(100,v*100))+'%'}});
+[...$('mp').children].forEach((b,i)=>b.prepend(mk(100,100,g=>{const rows=M[i][1].split('|');g.fillStyle='#070b18';g.fillRect(0,0,100,100);g.fillStyle=M[i][2][0];rows.forEach((r,y)=>[...r].forEach((c,x)=>{if(c!='.')g.fillRect(x*5,y*5,5,5)}));g.fillStyle='#ffd43b';for(const[a,c,d,e]of LV[i].p)g.fillRect(a*5,c*5,(d-a+1)*5,(e-c+1)*5)})));
+try{const c=new URLSearchParams(location.search).get('room')||localStorage.getItem('cornerduel-room');if(c)$('code').value=c.replace(/[^a-z0-9]/gi,'').slice(0,12)}catch{}
+const keep=()=>{try{localStorage.setItem('cornerduel-room',$('code').value)}catch{}};$('code').onchange=keep;
+$('rand').onclick=()=>{$('code').value=['falcon','comet','viper','ghost','nova','raven'][Math.random()*6|0]+(100+Math.random()*900|0);keep()};
+$('invite').onclick=async()=>{keep();const u=location.href.split(/[?#]/)[0]+'?room='+encodeURIComponent($('code').value);try{await navigator.clipboard.writeText(u);$('invite').textContent='Link copied'}catch{prompt('Copy this link for your friend',u)}setTimeout(()=>$('invite').textContent='Copy invite link',2000)};
 </script>
