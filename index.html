@@ -24,7 +24,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:auto}
 #ch button{white-space:pre-line;text-align:left;flex:1 1 200px}
 #rot,#res{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;background:#070b18ee;text-align:center;white-space:pre-line;z-index:2}
 #res{overflow:auto;justify-content:safe center;padding:8px}#res .row{justify-content:center}#res h1{margin:0;font:italic 900 2.8rem Impact,sans-serif;text-shadow:4px 4px 0 #c2255c}#res p{margin:0}
-@media(orientation:portrait) and (pointer:coarse){#rot{display:flex}}
+#game.spin{position:fixed;top:0;left:100vw;width:100vh;height:100vw;width:100dvh;height:100dvw;transform-origin:0 0;transform:rotate(90deg)}
 #gl{position:absolute;inset:0;pointer-events:none}#c{position:relative}
 #hero{width:auto}
 @media(hover:hover) and (pointer:fine){#jump,#swap,#reload{display:none}#abil{right:14px!important;bottom:24px!important}}
@@ -57,14 +57,13 @@ canvas{width:100%;height:100%;display:block;image-rendering:auto}
 <h2>Character</h2><div class="row" id="ch"></div>
 <h2>Starting weapon</h2><div class="row" id="wp"></div>
 <h2>Map (the room host’s pick is used)</h2><div class="row" id="mp"></div>
-<p>Phone: drag left side to move, right side to aim. Computer: WASD, mouse, click to fire, Space to jump, 1–5 to switch, R to reload, Q for your ability. Phones play sideways.</p>
+<p>Phone: drag left side to move, right side to aim. Computer: WASD, mouse, click to fire, Space to jump, 1–5 to switch, R to reload, Q for your ability. Hold your phone sideways to play.</p>
 </div><div id="settings" hidden><h2>Settings</h2><div class="row" id="opts"></div><p>If you both choose the same host setting, whoever joined first hosts. The host’s map, kill limit and health pack setting apply to both players.</p></div>
 </div></div>
 <div id="game"><canvas id="gl"></canvas><canvas id="c" width="320" height="200"></canvas><div id="hud"></div><div id="count" style="position:absolute;top:28%;width:100%;text-align:center;font:italic 900 5rem Impact,sans-serif;color:#fff;text-shadow:4px 4px 0 #c2255c;pointer-events:none"></div>
 <button class="pad" id="jump" style="bottom:24px">Jump</button><button class="pad" id="swap" style="bottom:110px">Swap</button>
 <button class="pad" id="reload" style="right:100px;bottom:24px">Reload</button>
 <button class="pad" id="abil" style="right:100px;bottom:110px;background:#1c7ed6cc">Ability</button>
-<div id="rot">Turn your phone sideways to play</div>
 <div id="res"><h1 id="rt"></h1><p id="rs"></p><div class="row"><button id="again">Rematch</button><button id="diff">Play again on a different map</button><button id="home">Menu</button></div><div class="row" id="maps" hidden></div></div>
 <button id="quit" style="z-index:3;position:absolute;left:50%;transform:translateX(-50%);top:8px">Menu</button></div>
 <script>
@@ -156,8 +155,8 @@ $('go').onclick=async()=>{save();ac=ac||new (window.AudioContext||window.webkitA
  try{const n=await joinRoom(code);if(!on)return n.leave();net=n;note='Waiting for a friend in “'+code+'”'}catch{note='Online play unavailable here, bot only'}};
 $('quit').onclick=()=>{on=false;net?.leave();net=null;keys={};firing=false;document.exitPointerLock?.();if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});$('game').style.display='none';$('menu').style.display=''};
 let LW=640,RS=2;
-function resize(){const g=$('game');LW=Math.max(300,Math.min(820,360*g.clientWidth/g.clientHeight))|0;RS=set.hd?2:1;for(const id of['c','gl']){$(id).width=LW*RS;$(id).height=360*RS}}
-onresize=()=>on&&resize();
+function resize(){const g=$('game');g.classList.toggle('spin',upright.matches);LW=Math.max(300,Math.min(820,360*g.clientWidth/g.clientHeight))|0;RS=set.hd?2:1;for(const id of['c','gl']){$(id).width=LW*RS;$(id).height=360*RS}}
+onresize=()=>on&&resize();upright.addEventListener?.('change',()=>on&&resize());
 
 function sync(){if(!net)return;const peers=net.peers(),self=peers.find(p=>p.sameTab);if(!self)return;
  const p=peers.filter(p=>!p.sameTab&&p.kind=='viewer'&&p.presence.x!=null).sort((a,b)=>a.peer<b.peer?-1:1)[0];
@@ -189,10 +188,10 @@ function route(from,to){const s=(from.y|0)*N+(from.x|0),g=(to.y|0)*N+(to.x|0),pr
 function move(o,dx,dy){if(!wall(o.x+dx+Math.sign(dx)*.2,o.y)&&stepOk(o,o.x+dx,o.y))o.x+=dx;if(!wall(o.x,o.y+dy+Math.sign(dy)*.2)&&stepOk(o,o.x,o.y+dy))o.y+=dy}
 
 function loop(now){if(!on)return;const dt=Math.min(.05,(now-last)/1000);last=now;sync();
- const t=opp||bot,mine=opp?opp.dead-opp.dead0:bot.dead,over=mine>=limit()||me.dead>=limit(),hold=!opp&&upright.matches;
+ const t=opp||bot,mine=opp?opp.dead-opp.dead0:bot.dead,over=mine>=limit()||me.dead>=limit(),hold=false;
  me.ab-=dt;if(!over&&!hold)me.acd-=dt;
  cool-=dt;flash-=dt;hurt-=dt;mark-=dt;if(me.rl>0){me.rl-=dt;if(me.rl<=0){me.am[me.w]=MAG[me.w];snd(900,.06,.1,'square')}}
- const was=Math.ceil(me.cd-.6);if(me.cd>0&&!upright.matches)me.cd-=dt;const sec=Math.ceil(me.cd-.6);if(sec!=was&&me.cd>0)snd(sec>0?600:1200,.2,.15,'square');
+ const was=Math.ceil(me.cd-.6);if(me.cd>0)me.cd-=dt;const sec=Math.ceil(me.cd-.6);if(sec!=was&&me.cd>0)snd(sec>0?600:1200,.2,.15,'square');
  $('count').textContent=me.cd>.6?sec:me.cd>0?'Fight!':'';
  if(!over&&!hold&&me.cd<=.6){const f=(keys.KeyW?1:0)-(keys.KeyS?1:0)+(keys.f||0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+(keys.r||0),v=CH[me.ch].sp*(me.ch==4&&me.ab>0?1.7:1)*dt,c=Math.cos(me.a),n=Math.sin(me.a),l=Math.max(1,Math.hypot(f,s));
   {const fl=hAt(me.x,me.y);if(me.vz||me.z-fl>.13){me.vz-=7*dt;me.z+=me.vz*dt}if(me.z<=fl||(!me.vz&&me.z-fl<=.13)){me.z=fl;me.vz=0}}
@@ -502,11 +501,12 @@ $('reload').onpointerdown=e=>{e.preventDefault();reload()};
 function jump(){if(!on||me.done||me.cd>.6||me.z>hAt(me.x,me.y)+.001)return;me.vz=2.5;snd(300,.12,.08,'triangle')}
 $('jump').onpointerdown=e=>{e.preventDefault();jump()};
 const cv=$('c'),touch={};
+const pt=e=>upright.matches?{x:e.clientY,y:innerWidth-e.clientX}:{x:e.clientX,y:e.clientY};
 cv.onpointerdown=e=>{if(e.pointerType=='mouse'){if(document.pointerLockElement!=cv)cv.requestPointerLock?.();firing=true;return}
- cv.setPointerCapture(e.pointerId);touch[e.pointerId]={left:e.clientX<innerWidth/2,x:e.clientX,y:e.clientY};if(!set.auto&&!touch[e.pointerId].left)firing=true};
+ cv.setPointerCapture(e.pointerId);const p=pt(e);touch[e.pointerId]={left:p.x<(upright.matches?innerHeight:innerWidth)/2,x:p.x,y:p.y};if(!set.auto&&!touch[e.pointerId].left)firing=true};
 cv.onpointermove=e=>{if(e.pointerType=='mouse'){if(on&&(document.pointerLockElement==cv||e.buttons))me.a+=e.movementX*.003*set.sens;return}
  const t=touch[e.pointerId];if(!t)return;const c=v=>Math.max(-1,Math.min(1,v/40));
- if(t.left){keys.r=c(e.clientX-t.x);keys.f=-c(e.clientY-t.y)}else{me.a+=(e.clientX-t.x)*.008*set.sens;t.x=e.clientX}};
+ const p=pt(e);if(t.left){keys.r=c(p.x-t.x);keys.f=-c(p.y-t.y)}else{me.a+=(p.x-t.x)*.008*set.sens;t.x=p.x}};
 cv.onpointerup=cv.onpointercancel=e=>{if(e.pointerType=='mouse'){firing=false;return}if(touch[e.pointerId]?.left)keys.r=keys.f=0;else if(touch[e.pointerId])firing=false;delete touch[e.pointerId]};
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 function menuLoop(now){requestAnimationFrame(menuLoop);if(on)return;
