@@ -959,7 +959,7 @@ function init3D(){const cv=$('gl'),gl=cv.getContext('webgl',{antialias:true,alph
    gl.depthMask(false);part('cyl',I,'#ff5a3c',n.x,hAt(n.x,n.y)+.02,n.y,BLAST*2,.006,BLAST*2,{emit:1,alpha:.13});gl.depthMask(true)}
   booms=booms.filter(b=>now-b.at<450);gl.depthMask(false);for(const b of booms){const k=(now-b.at)/450,z=.5+k*2.6;part('ball',I,'#ff7a2f',b.x,b.z+.25,b.y,z,z*.8,z,{emit:1,alpha:.55*(1-k)});part('ball',I,'#fff3b0',b.x,b.z+.25,b.y,z*.55,z*.5,z*.55,{emit:1,alpha:.8*(1-k)})}gl.depthMask(true);
   if(!mv)for(const q of crowd)character(q,now-q.mv<150,now);
-  if(!mv&&mode()==2){const q=[[1,1,1],[.3,.77,1],[1,.85,.25],[1,.32,.32]][me.hill||0];gl.depthMask(false);gl.disable(gl.CULL_FACE);part('cyl',I,q,N/2,1.2,N/2,HILL*2,.5,HILL*2,{emit:1,alpha:.12});gl.enable(gl.CULL_FACE);for(let k=0;k<3;k++){const y=1.02+((still?k*.3:now/2600+k/3)%1)*.5;part('cyl',I,q,N/2,y,N/2,HILL*2.02,.012,HILL*2.02,{emit:1,alpha:.07})}gl.depthMask(true)}
+  if(!mv&&mode()==2){const q=[[1,1,1],[.3,.77,1],[1,.85,.25],[1,.32,.32]][me.hill||0];gl.depthMask(false);part('cyl',I,q,N/2,1.2,N/2,HILL*2,.5,HILL*2,{emit:1,alpha:.12});for(let k=0;k<3;k++){const y=1.02+((still?k*.3:now/2600+k/3)%1)*.5;part('cyl',I,q,N/2,y,N/2,HILL*2.02,.012,HILL*2.02,{emit:1,alpha:.07})}gl.depthMask(true)}
   bodies=bodies.filter(b=>now-b.at<2200);for(const b of bodies){const q=(now-b.at)/1000,k=Math.min(1,q/.45);b.fall=1.5*k*k;b.sink=q>1.5?(q-1.5)*.6:-.12*k;character(b,false,now)}
   const dt=Math.min(.05,(now-(this.at||now))/1000);this.at=now;sparks=sparks.filter(p=>(p.l-=dt)>0);
   for(const p of sparks){p.x+=p.vx*dt;p.y+=p.vy*dt;p.h+=p.vh*dt;p.vh-=6*dt;if(p.h>.01)part('box',I,p.c,p.x,p.h,p.y,.018,.018,.018,{emit:1})}
